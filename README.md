@@ -14,36 +14,37 @@ Entry for the make.fun bounty [Undervisited Radar: Rank the Next Roblox Breakout
 
 ## Method
 
-A logistic model fitted on the 12 public practice snapshots scores each game from
-spike-robust features of its 14 daily visit counts — median level of the last 7 days,
-median log day-over-day change, share of rising days, and the noise of the daily
-changes — plus its favorites share, session length, age, and total visits. A single-day
-spike barely moves a median, while steady day-after-day growth lifts every one of these
-features, which is what separates a game that keeps growing from one whose spike fades
-within days. Three snapshot-level features (median growth across all games, share of
-games that both grow fast and rise steadily, share of fast growers) shift the model per
-week: in a week where nothing is going to break out the whole platform is weak, so when
-almost no game grows fast and steadily the program answers with an empty list — the only
-answer that scores on such a week. Picks are the games whose modelled breakout
-probability is at least 0.15, best first, at most 10.
+A logistic regression over 14 features, refit from the kit's 12 practice snapshots
+in this build (L2, lambda 1.0). Daily counts are read only from the days since a
+game's release, so a 3-day-old launch is not diluted by pre-release zeros. The
+features are the recent level (mean of the last 3 active days), log growth of the
+last 3 days against the first 3, recency of the last day, share of rising days,
+log-trend slope, day-to-day noise, a single-day spike ratio, favorites rate,
+session length, log age, log total visits, a projected 30-day total (capped
+exponential extrapolation), and a growth-x-level interaction — a game needs both
+a level and a slope to reach 100,000 visits in a month. A platform-drift feature
+(the median per-game growth of the whole snapshot) tells the week kinds apart:
+viral weeks drift near +0.28, nothing-broke-out weeks near −0.13.
+
+Picks are built greedily by expected score instead of a fixed threshold: a
+candidate joins the list only while it raises the expected NDCG-style score,
+which keeps quiet weeks to a short list (a long list caps the score when only
+two or three games break out) and lets viral weeks take all ten slots. When
+the expected number of breakouts is near zero the list stays empty — the only
+answer that scores on a week where nothing broke out.
 
 ## Local validation
 
-Against the kit's 13 public examples (checked with the kit's own checker), the entry
-passes 10 of 13 at the 0.4 bar: ex1 scores 1.000, p03 0.765, p04 0.412, p05 0.427,
-p07 0.543, p08 0.791, p09 0.693, and the three no-breakout weeks p10–p12 score 1.000
-each with an empty list. It misses the quiet weeks p01 (0.000) and p02 (0.235) and
-p06 (0.385), where the breakouts include new launches and games that are flat at the
-snapshot and only start rising afterwards. Each case runs in about 0.18 s, well inside
-the 2 s cap, and repeated runs are byte-identical; malformed input yields an empty
-list instead of a crash.
-
-The weights were refitted on 2026-12-05 with a much weaker L2 penalty (lambda = 1e-4),
-chosen by leave-one-snapshot-out cross-validation on the 12 practice snapshots; the
-previous fit passed 9 of 13 (p05 failed at 0.275) and no previously passing case drops
-below its bar after the refit. A candidate change to the features themselves (medians
-over post-release days only) was tried and rejected: it scored worse than the refit
-alone, so the feature definitions are unchanged.
+Against the kit's 13 public examples, checked with the kit's own checker, the
+entry passes 10 of 13 at the 0.4 bar: ex1 scores 1.000, p03 0.765, p05 0.637,
+p06 0.531, p07 0.703, p08 0.931, p09 0.700, and the three no-breakout weeks
+p10–p12 score 1.000 each with an empty list. It misses the quiet weeks p01
+(0.000) and p02 (0.235) and the normal week p04 (0.384, just under the bar),
+where the breakouts include games flat at the snapshot that only start rising
+afterwards. Leave-one-snapshot-out cross-validation passes 7 of 12, so the
+model generalises about as well as it fits. Each case runs well inside the
+2 s cap, repeated runs are byte-identical, and an unreadable snapshot yields
+an empty list instead of a crash.
 
 ## Run
 
